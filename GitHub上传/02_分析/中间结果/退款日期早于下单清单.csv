@@ -1,0 +1,2 @@
+﻿源表行号,refund_id,order_id,line_no,refund_date,refund_amount,refund_reason,refund_n,refund_dt,key,linked,od_std,pay_amount,order_status,refund_dt_gt_base,cum_refund,cum_over_pay
+116,RF00115,O202607940,2,2026-03-17,3321.22,发错货,3321.22,2026-03-17,O202607940#2,True,2026-11-29,3890.15,待支付,False,3321.22,False

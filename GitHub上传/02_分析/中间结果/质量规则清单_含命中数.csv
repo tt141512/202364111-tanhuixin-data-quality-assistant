@@ -1,0 +1,40 @@
+﻿规则编号,规则名称,质量维度,适用表,检查字段,生效版本,判定条件,阈值或参数,严重级别,是否计分,口径说明,命中数_v1,命中数_v2,命中率_v1
+R01,订单客户编号非空,完整性,orders,customer_id,v1+,customer_id 去空格后为空,空串即命中,中,是,客户维度分析的归属键，缺失则订单无法归因到客户,1020.0,1020,3.92
+R02,订单成本金额非空,完整性,orders,cost_amount,v1+,cost_amount 去空格后为空,空串即命中,中,是,毛利分析依赖成本金额；空值不等同 0,1327.0,1327,5.1
+R03,客户手机号非空,完整性,customers,phone,v1+,phone 去空格后为空,空串即命中,中,是,CRM 触达与客服核验关键字段,114.0,114,4.56
+R04,订单行业务键唯一,唯一性,orders,order_id+line_no,v1+,按 order_id+line_no 排序后，完全相同的多余行（保留首次出现）,keep=first,高,是,order_id 可重复（多行订单），必须用 order_id+line_no 复合键,250.0,250,0.96
+R05,商品主键唯一,唯一性,products,product_id,v1+,product_id 重复出现（保留首次）,keep=first,高,是,商品主键,0.0,0,0.0
+R06,客户主键唯一,唯一性,customers,customer_id,v1+,customer_id 重复出现（保留首次）,keep=first,高,是,客户主键,0.0,0,0.0
+R07,折扣率取值有效,有效性,orders,discount_rate,v1+,discount_rate < 0 或 > 1,"[0,1]",高,是,1.5 表示折扣率 150%，超出业务合理区间,410.0,410,1.58
+R08,购买数量为正整数,有效性,orders,quantity,v1+,quantity <= 0,>0,高,是,0 或负数数量不具备业务含义,522.0,522,2.01
+R09,成交单价为正数,有效性,orders,unit_price,v1+,unit_price <= 0,>0,高,是,0 元或负单价疑似录入错误/冲红，需业务复核,265.0,265,1.02
+R10,实付金额非负,有效性,orders,pay_amount,v1+,pay_amount < 0,>=0,高,是,实付为负仅应出现在冲正单，当前无冲正标识，按异常登记,784.0,784,3.02
+R11,销售渠道取值规范,有效性,orders,channel,v1+,"channel 原始字符串不在标准集合 {线上,线下,小程序,电商} 中（区分大小写与首尾空格）",精确匹配,中,是,v1 命中 1587；v2 经 channel_map 映射后命中 0，属口径统一而非问题消失,1587.0,0,6.1
+R12,下单日期格式规范,有效性,orders,order_date,v1+,order_date 不匹配 YYYY-MM-DD,正则 ^\d{4}-\d{2}-\d{2}$,低,是,格式问题，可在清洗阶段无损转换,792.0,792,3.05
+R13,客户注册日期格式规范,有效性,customers,register_date,v1+,register_date 不匹配 YYYY-MM-DD,正则 ^\d{4}-\d{2}-\d{2}$,低,是,,683.0,683,27.32
+R14,客户生日格式规范,有效性,customers,birthday,v1+,birthday 不匹配 YYYY-MM-DD,正则 ^\d{4}-\d{2}-\d{2}$,低,是,,716.0,716,28.64
+R15,手机号格式有效,有效性,customers,phone,v1+,phone 非空且不匹配 ^1\d{10}$,11 位、以 1 开头,中,是,空值归完整性 R03，本条只查非空值,77.0,77,3.08
+R16,邮箱格式有效,有效性,customers,email,v1+,email 非空且不包含 @,含 @,低,是,空值不在本条重复计分,55.0,55,2.2
+R17,商品品类取值规范,有效性,products,category,v1+,category 原始值不在 8 个标准品类中（含英文别名、尾部空格）,8 个标准品类,中,是,34 条不规范写法可 100% 映射到标准 8 品类,34.0,34,8.5
+R18,实付金额与数量单价折扣勾稽,一致性,orders,pay_amount,v1+,"在 quantity>0、discount_rate∈[0,1]、unit_price>=0、pay_amount>=0 的可比行中，|pay_amount - round(quantity×unit_price×(1-discount_rate),2)| > 0.02",绝对误差 ≤ 0.02 元,高,是,"先排除已由 R07/R08 判为无效的输入，避免同一行跨维度重复归因；有效输入 24,938 行",381.0,381,1.47
+R19,成本金额与商品成本价勾稽,一致性,orders,cost_amount,v1+,cost_amount 非空且商品可关联时，|cost_amount - cost_price×quantity| > 0.02,绝对误差 ≤ 0.02 元,中,是,结果为 0 命中，说明系统按 cost_price×quantity 自动生成；空值由 R02 负责,0.0,0,0.0
+R20,线下订单必须填写门店,一致性,orders,store_id,v1+,channel 去空格后为「线下」且 store_id 为空,业务约束,中,是,结果 0 命中，说明线下订单均带门店,0.0,0,0.0
+R21,下单日期不得晚于创建时间,一致性,orders,"order_date,created_at",v1+,order_date 解析值 > created_at 解析值（时间倒挂）,order_date ≤ created_at,高,是,282 条均表现为 order_date 比 created_at 晚 2 天，疑似跨时区或补录错误,282.0,282,1.08
+R22,订单客户编号可关联客户表,参照完整性,orders,customer_id,v1+,customer_id 非空且不存在于 customers.customer_id,内连接外键,高,是,空值由 R01 负责，不重复计入参照完整性；孤儿值 C99999,277.0,277,1.07
+R23,订单商品编号可关联商品表,参照完整性,orders,product_id,v1+,product_id 不存在于 products.product_id,内连接外键,高,是,孤儿值 P9999,515.0,515,1.98
+R24,门店编号可关联门店字典,参照完整性,orders,store_id,v1+,store_id 非空且不在 {S01..S06},门店字典,高,是,S99 为非字典门店；仅线上/线下混合渠道出现,176.0,176,0.68
+R25,订单业务日期不晚于基准日,及时性,orders,"order_date,created_at",v1+,order_date > 2026-12-01 或 created_at > 2026-12-01 23:59:59,基准日 2026-12-01,中,是,未来日期 195 条，order_date 与 created_at 同时越界，且两列一致,195.0,195,0.75
+R26,客户注册日期不晚于基准日,及时性,customers,register_date,v1+,register_date 解析值 > 2026-12-01,基准日 2026-12-01,低,是,结果 0 命中,0.0,0,0.0
+R27,退款记录可关联订单行,参照完整性,refunds,order_id+line_no,v2,refund 的 order_id+line_no 不存在于订单表（去重后）,复合外键,高,是,15 条孤儿退款，须挂起并回溯源单,,15,
+R28,退款流水号唯一,唯一性,refunds,refund_id,v2,refund_id 重复出现（保留首次）,keep=first,高,是,退款主键,,0,
+R29,退款金额为正数,有效性,refunds,refund_amount,v2,refund_amount <= 0,>0,高,是,负数/0 元退款疑似冲正或录入错误，需业务确认,,10,
+R30,单笔退款不超过原订单行实付,一致性,refunds,"refund_amount,pay_amount",v2,已关联订单行且 refund_amount > 对应 pay_amount,refund ≤ pay_amount,高,是,防止超额退款,,10,
+R31,退款日期不早于原订单日期,一致性,refunds,"refund_date,order_date",v2,已关联且 refund_date < 原订单 order_date,refund_date ≥ order_date,中,是,时间倒挂,,1,
+R32,退款日期不晚于基准日,及时性,refunds,refund_date,v2,refund_date > 2026-12-01,基准日 2026-12-01,中,是,未来日期退款 12 条,,12,
+R33,退款原因取值规范,有效性,refunds,refund_reason,v2,"refund_reason 不在 {七天无理由,质量问题,发错货,其他}",4 个枚举值,低,是,,,0,
+R34,同一订单行累计退款不超过实付,一致性,refunds,refund_amount,v2,按 order_id+line_no 汇总 refund_amount 后 > 对应订单行 pay_amount,累计退款 ≤ pay_amount,高,是,允许同一订单行分次部分退款；按订单行累计判断,,12,
+R35,黑名单标记非空且取值有效,有效性,customers,is_blacklist,v2,"is_blacklist 为空或不在 {是,否}","{是,否}",中,是,v2 新增字段；取值分布：是 68、否 2432,,0,
+R36,偏好渠道非空,完整性,customers,prefer_channel,v2,prefer_channel 去空格后为空,空串即命中,低,是,v2 新增字段，898 条为空（35.92%）；是否必填需业务确认，暂按低严重度计分,,898,
+R37,偏好渠道取值规范,有效性,customers,prefer_channel,v2,"prefer_channel 非空且不在 {线上,线下,小程序,电商}",4 个枚举值,低,是,非空值 0 条非法,,0,
+R38,订单状态与退款记录一致性（待确认）,一致性,refunds,order_status,v2,已关联订单行且原订单 order_status != 已退款,状态一致,中,否,不计入质量分：退款表可能仅覆盖部分时间段/样本，200 条退款 vs 2030 条已退款订单，口径须澄清单确认,,172,
+R39,渠道映射表覆盖全部历史取值,有效性,orders,channel,v2,orders.channel 原始值不在 channel_map.旧值 集合中,映射表全覆盖,低,是,验证映射完整性：7 种原始写法全部被 7 行映射覆盖，映射后无旧值,,0,
